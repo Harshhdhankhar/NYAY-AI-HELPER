@@ -1,22 +1,28 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: NyayAI API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: chat
+    description: AI Legal Advisor chat
+  - name: documents
+    description: Document generation and analysis
+  - name: cases
+    description: Case tracker
+  - name: connectors
+    description: Connector health status
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +30,211 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /chat:
+    post:
+      operationId: sendChatMessage
+      tags: [chat]
+      summary: Send a legal query to the AI advisor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatMessageInput"
+      responses:
+        "200":
+          description: AI legal response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /documents/generate:
+    post:
+      operationId: generateDocument
+      tags: [documents]
+      summary: Generate a legal document from template
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentGenerateInput"
+      responses:
+        "200":
+          description: Generated document content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneratedDocument"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /documents/pdf:
+    post:
+      operationId: exportDocumentPdf
+      tags: [documents]
+      summary: Export document to PDF
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PdfExportInput"
+      responses:
+        "200":
+          description: PDF file
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /documents/analyze:
+    post:
+      operationId: analyzeDocument
+      tags: [documents]
+      summary: Analyze an uploaded legal document
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentAnalyzeInput"
+      responses:
+        "200":
+          description: Document analysis result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentAnalysis"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /cases:
+    get:
+      operationId: listCases
+      tags: [cases]
+      summary: List all tracked cases
+      responses:
+        "200":
+          description: List of cases
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Case"
+    post:
+      operationId: createCase
+      tags: [cases]
+      summary: Create a new case
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaseInput"
+      responses:
+        "201":
+          description: Created case
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Case"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /cases/{id}:
+    patch:
+      operationId: updateCase
+      tags: [cases]
+      summary: Update an existing case
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaseUpdate"
+      responses:
+        "200":
+          description: Updated case
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Case"
+        "404":
+          description: Case not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteCase
+      tags: [cases]
+      summary: Delete a case
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Case not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /connectors/status:
+    get:
+      operationId: getConnectorStatus
+      tags: [connectors]
+      summary: Get health status of all connectors
+      responses:
+        "200":
+          description: Connector health statuses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConnectorStatus"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +245,308 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    ChatMessageInput:
+      type: object
+      properties:
+        query:
+          type: string
+          minLength: 1
+        language:
+          type: string
+          enum: [english, hindi, hinglish]
+      required:
+        - query
+
+    LegalReference:
+      type: object
+      properties:
+        title:
+          type: string
+        section:
+          type: string
+        description:
+          type: string
+      required:
+        - title
+        - section
+        - description
+
+    ActionStep:
+      type: object
+      properties:
+        step:
+          type: integer
+        action:
+          type: string
+        detail:
+          type: string
+      required:
+        - step
+        - action
+        - detail
+
+    ChatResponse:
+      type: object
+      properties:
+        explanation:
+          type: string
+        legalReferences:
+          type: array
+          items:
+            $ref: "#/components/schemas/LegalReference"
+        actionPlan:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionStep"
+        confidence:
+          type: string
+          enum: [low, medium, high]
+        category:
+          type: string
+        disclaimer:
+          type: string
+      required:
+        - explanation
+        - legalReferences
+        - actionPlan
+        - confidence
+        - category
+        - disclaimer
+
+    DocumentField:
+      type: object
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+      required:
+        - key
+        - value
+
+    DocumentGenerateInput:
+      type: object
+      properties:
+        documentType:
+          type: string
+          enum: [nda, service_agreement, bail_application]
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentField"
+        selectedClauses:
+          type: array
+          items:
+            type: string
+      required:
+        - documentType
+        - fields
+
+    GeneratedDocument:
+      type: object
+      properties:
+        documentType:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        clauses:
+          type: array
+          items:
+            type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentField"
+      required:
+        - documentType
+        - title
+        - content
+        - clauses
+        - fields
+
+    PdfExportInput:
+      type: object
+      properties:
+        content:
+          type: string
+          minLength: 1
+        title:
+          type: string
+      required:
+        - content
+        - title
+
+    DocumentAnalyzeInput:
+      type: object
+      properties:
+        filename:
+          type: string
+        content:
+          type: string
+      required:
+        - content
+
+    DocumentClause:
+      type: object
+      properties:
+        title:
+          type: string
+        content:
+          type: string
+        risk:
+          type: string
+          enum: [safe, moderate, high]
+      required:
+        - title
+        - content
+        - risk
+
+    DocumentAnalysis:
+      type: object
+      properties:
+        documentType:
+          type: string
+        confidence:
+          type: number
+        clauses:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentClause"
+        riskScore:
+          type: number
+        riskLevel:
+          type: string
+          enum: [safe, moderate, high_risk]
+        missingClauses:
+          type: array
+          items:
+            type: string
+        complianceIssues:
+          type: array
+          items:
+            type: string
+        summary:
+          type: string
+        recommendations:
+          type: array
+          items:
+            type: string
+        redactedCount:
+          type: integer
+        wasRedacted:
+          type: boolean
+      required:
+        - documentType
+        - confidence
+        - clauses
+        - riskScore
+        - riskLevel
+        - missingClauses
+        - complianceIssues
+        - summary
+        - recommendations
+        - redactedCount
+        - wasRedacted
+
+    Case:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        type:
+          type: string
+        status:
+          type: string
+          enum: [draft, sent, waiting, filed, resolved]
+        deadline:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        documents:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - title
+        - type
+        - status
+        - documents
+        - createdAt
+        - updatedAt
+
+    CaseInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        type:
+          type: string
+        status:
+          type: string
+          enum: [draft, sent, waiting, filed, resolved]
+        deadline:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        documents:
+          type: array
+          items:
+            type: string
+      required:
+        - title
+        - type
+
+    CaseUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        type:
+          type: string
+        status:
+          type: string
+          enum: [draft, sent, waiting, filed, resolved]
+        deadline:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        documents:
+          type: array
+          items:
+            type: string
+
+    ConnectorStatus:
+      type: object
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          enum: [online, offline, degraded]
+        latency:
+          type: ["integer", "null"]
+        message:
+          type: string
+      required:
+        - name
+        - status
+        - latency
+        - message
