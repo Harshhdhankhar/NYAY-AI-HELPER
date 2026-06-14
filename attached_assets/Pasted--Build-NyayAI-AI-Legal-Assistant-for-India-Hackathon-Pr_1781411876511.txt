@@ -1,0 +1,646 @@
+# Build NyayAI — AI Legal Assistant for India (Hackathon Prototype)
+
+Build a high-fidelity full-stack prototype called **NyayAI**.
+
+NyayAI is an AI-powered legal assistant designed for Indian users to:
+
+* understand legal problems
+* generate legal documents safely
+* analyze uploaded legal documents
+* track legal cases
+* get clear next legal steps
+
+IMPORTANT:
+This is a **hackathon prototype**, not a production SaaS.
+
+The final product should feel like:
+
+* a polished startup demo
+* smooth and interactive
+* realistic and trustworthy
+* premium UI
+* all core features functional
+
+Do NOT make this look like generic AI-generated dashboards.
+
+---
+
+## CORE PRODUCT PRINCIPLES
+
+1. Clean legal-tech product
+2. Simple user flow
+3. Trustworthy UI
+4. No fake legal authority
+5. No hallucinated legal documents
+
+Always show disclaimer:
+
+“This platform provides legal drafting assistance and legal guidance for informational purposes only. It does not replace professional legal advice.”
+
+---
+
+## STRICT RULES
+
+* No login/signup
+* No authentication
+* No JWT
+* No user accounts
+* No API keys shown in frontend
+* No dummy buttons
+* Every visible feature must work
+* Mobile responsive
+* Clean code
+* Modular architecture
+
+Store all API keys in backend only using .env.
+
+---
+
+## TECH STACK
+
+Frontend:
+
+* Next.js
+* React
+* Tailwind CSS
+* Framer Motion
+
+Backend:
+
+* Node.js
+* Express
+
+Database:
+
+* MongoDB or local storage for prototype
+
+File Handling:
+
+* Multer
+
+PDF Engine:
+
+* Puppeteer
+
+AI + Intelligence:
+
+* Groq API (main LLM)
+* Indian Kanoon connector
+* eCourts connector
+
+RAG:
+
+* Qdrant or MongoDB vector search
+
+Optional Redaction Microservice:
+
+* Python + Presidio
+
+---
+
+## DESIGN REQUIREMENTS (VERY IMPORTANT)
+
+This must NOT look AI-generated.
+
+Avoid:
+
+* template dashboards
+* random gradients everywhere
+* excessive glassmorphism
+* generic SaaS cards
+* logos or company branding icons
+
+Use clean professional UI like:
+
+* modern legal product
+* minimal premium design
+* strong typography
+* structured layouts
+* smooth animations
+
+Theme:
+Dark premium interface
+
+Colors:
+Background:
+deep navy / charcoal
+
+Primary:
+blue
+
+Accent:
+cyan or violet
+
+Text:
+off-white
+
+Style:
+
+* elegant
+* calm
+* trustworthy
+* premium
+* futuristic but professional
+
+Animations:
+
+* subtle fade
+* smooth transitions
+* hover states
+* typing animation
+* loading shimmer
+
+---
+
+## PAGES
+
+Create:
+
+1. Landing Page
+2. AI Legal Advisor
+3. Document Generator
+4. Document Analyzer
+5. Case Tracker
+6. Connector Status
+
+---
+
+## PAGE 1 — LANDING PAGE
+
+Hero section:
+
+Title:
+NyayAI — AI Legal Assistant for India
+
+Subtitle:
+Understand legal issues, generate legal documents, analyze risks, and get actionable legal guidance instantly.
+
+Buttons:
+
+* Try Demo
+* Explore Features
+
+Sections:
+
+* Problem
+* Solution
+* Features
+* Architecture
+* How it Works
+* Disclaimer
+
+Make landing page visually premium.
+
+---
+
+## PAGE 2 — AI LEGAL ADVISOR
+
+Main feature.
+
+User asks questions in:
+
+* English
+* Hindi
+* Hinglish
+
+Examples:
+
+* Amazon ne refund nahi diya
+* How to file FIR
+* Landlord deposit nahi de raha
+
+---
+
+## AI ARCHITECTURE
+
+Use 3 intelligence layers:
+
+1. Groq (Reasoning Engine)
+   Responsibilities:
+
+* query understanding
+* classification
+* multilingual support
+* summarization
+* response generation
+
+2. Indian Kanoon (Legal Knowledge)
+   Responsibilities:
+
+* acts
+* sections
+* case law
+* precedents
+* judgments
+
+3. eCourts (Court Workflow)
+   Responsibilities:
+
+* filing steps
+* court hierarchy
+* case status
+* timelines
+* jurisdiction
+
+---
+
+## CHATBOT FLOW
+
+User Query
+↓
+Query Classification
+↓
+Issue Detection
+↓
+Parallel Retrieval
+
+* Kanoon
+* eCourts
+  ↓
+  Response Merger
+  ↓
+  Human-Friendly Response
+
+Classify into:
+
+* consumer dispute
+* cybercrime
+* FIR
+* rental dispute
+* property dispute
+* contract issue
+* employment issue
+* legal research
+* court procedure
+
+---
+
+## CHATBOT RESPONSE UI
+
+Return response in 3 sections:
+
+1. Explanation
+
+* simple legal explanation
+
+2. Legal References
+
+* sections
+* acts
+* case references
+
+3. Action Plan
+
+* step-by-step next actions
+
+Also show:
+Confidence Meter
+
+* low
+* medium
+* high
+
+Add typing animation:
+“Analyzing legal issue…”
+
+---
+
+## PAGE 3 — DOCUMENT GENERATOR
+
+This must be precise and deterministic.
+
+IMPORTANT:
+Do NOT use AI to generate full legal documents.
+
+Use:
+Template + RAG + JSON engine.
+
+---
+
+## DOCUMENT GENERATION FLOW
+
+Select document
+↓
+Template Retrieval
+↓
+Clause Retrieval
+↓
+Dynamic Form
+↓
+Input Validation
+↓
+Variable Injection
+↓
+Legal Formatting
+↓
+Preview
+↓
+PDF Export
+
+---
+
+## SUPPORTED DOCUMENTS
+
+Only support 3 documents:
+
+* NDA
+* Service Agreement
+* Bail Application
+
+Make these perfect.
+
+---
+
+## JSON TEMPLATE STRUCTURE
+
+Each template:
+
+{
+documentType:"",
+title:"",
+jurisdiction:"India",
+requiredFields:[],
+optionalFields:[],
+clauses:[],
+variables:{},
+validationRules:{},
+pdfFormattingRules:{}
+}
+
+---
+
+## RAG FOR DOCUMENT GENERATION
+
+Use vector DB.
+
+Store:
+
+* verified templates
+* clause blocks
+* legal wording variations
+* compliance rules
+
+Purpose:
+
+* select correct template
+* suggest clauses
+* explain clauses
+* detect missing sections
+
+AI only helps:
+
+* template selection
+* explanations
+* clause suggestions
+
+AI must NOT write full legal documents.
+
+---
+
+## DOCUMENT GENERATOR UI
+
+Layout:
+
+Left:
+document selection cards
+
+Center:
+dynamic form
+
+Right:
+live preview
+
+Features:
+
+* clause toggles
+* editable preview
+* PDF export
+* validation errors
+
+---
+
+## PAGE 4 — DOCUMENT ANALYZER
+
+Upload:
+
+* PDF
+* DOCX
+* TXT
+
+---
+
+## DOCUMENT ANALYZER FLOW
+
+Upload
+↓
+Text Extraction
+↓
+Document Classification
+↓
+Sensitive Data Redaction
+↓
+Clause Segmentation
+↓
+Risk Analysis
+↓
+Missing Clause Detection
+↓
+Compliance Validation
+↓
+Recommendations
+
+---
+
+## REDACTION SYSTEM
+
+Before AI processing, redact:
+
+* person names
+* phone numbers
+* email
+* address
+* Aadhaar
+* PAN
+* IDs
+
+Regex support for India:
+
+Aadhaar:
+\b\d{4}\s?\d{4}\s?\d{4}\b
+
+PAN:
+\b[A-Z]{5}[0-9]{4}[A-Z]\b
+
+Phone:
+\b[6-9]\d{9}\b
+
+Replace with:
+[PERSON]
+[PHONE]
+[EMAIL]
+[AADHAAR]
+[PAN]
+
+Show notice:
+Sensitive information was automatically redacted before analysis.
+
+Fallback:
+If Presidio fails, use regex redaction.
+
+---
+
+## ANALYZER OUTPUT
+
+Return:
+
+{
+documentType:"",
+confidence:0,
+clauses:[],
+riskScore:0,
+riskLevel:"",
+missingClauses:[],
+complianceIssues:[],
+summary:"",
+recommendations:[]
+}
+
+Risk Levels:
+
+* Safe
+* Moderate
+* High Risk
+
+Show visual risk meter.
+
+---
+
+## PAGE 5 — CASE TRACKER
+
+Working prototype.
+
+Store cases in:
+MongoDB or local storage.
+
+Case object:
+
+* title
+* type
+* status
+* deadline
+* notes
+* documents
+
+Statuses:
+
+* Draft
+* Sent
+* Waiting
+* Filed
+* Resolved
+
+UI:
+timeline visualization
+
+Flow:
+Draft → Sent → Waiting → Filed → Resolved
+
+---
+
+## PAGE 6 — CONNECTOR STATUS
+
+Show connector health.
+
+Cards:
+
+* Groq
+* Indian Kanoon
+* eCourts
+
+Each card:
+
+* status
+* latency
+* health
+
+Button:
+Test Connection
+
+No API key input.
+
+---
+
+## PDF GENERATION
+
+Use Puppeteer.
+
+Requirements:
+
+* A4
+* proper margins
+* numbered clauses
+* signature section
+* footer
+* date/place
+
+---
+
+## BACKEND ROUTES
+
+POST /api/chat
+POST /api/documents/generate
+POST /api/documents/pdf
+POST /api/documents/analyze
+POST /api/cases
+GET /api/cases
+PATCH /api/cases/:id
+GET /api/connectors/status
+
+---
+
+## ERROR HANDLING
+
+Handle:
+
+* invalid input
+* AI failure
+* timeout
+* upload failure
+* connector failure
+* PDF generation failure
+
+Add:
+
+* retry button
+* skeleton loading
+* graceful fallback
+
+---
+
+## FINAL OUTPUT REQUIRED
+
+Generate complete working code:
+
+Frontend:
+
+* all pages
+* all components
+* animations
+* responsive layouts
+
+Backend:
+
+* Express server
+* AI orchestration
+* connector integrations
+* RAG document engine
+* analyzer pipeline
+
+Other:
+
+* JSON templates
+* PDF engine
+* file upload
+* health checks
+
+Everything must work as a polished hackathon-ready prototype.
