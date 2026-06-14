@@ -1,0 +1,276 @@
+Upgrade NyayAI Document Analyzer into a professional legal intelligence dashboard.
+
+Current version works but feels too basic. Improve analysis depth, legal explainability, and UI richness.
+
+================================================
+
+1. SMART DOCUMENT CLASSIFICATION
+    ================================================
+    Before analysis, classify uploaded document using AI + rule-based logic.
+
+Possible types:
+
+* NDA
+* Service Agreement
+* Rent Agreement
+* Consumer Complaint
+* FIR
+* Bail Application
+* Legal Notice
+* Court Judgment
+* Government Notice
+* Unknown
+
+Show badge:
+Document Type: Court Judgment
+Confidence: 96%
+
+================================================
+2. DEEPER EXECUTIVE SUMMARY
+
+Current summary is too short.
+
+Improve summary into structured sections:
+
+* What is this document?
+* Main legal issue
+* Key parties involved
+* Core dispute/problem
+* Final outcome (if judgment)
+
+Example output:
+{
+summary:{
+documentOverview:””,
+legalIssue:””,
+outcome:””,
+importantObservations:[]
+}
+}
+
+Make summary human-readable but professional.
+
+================================================
+3. ADVANCED RISK ENGINE
+
+Current score only shows number.
+
+Improve with breakdown:
+
+Risk Score: 60 / 100
+Risk Level: Moderate
+
+Score Breakdown:
+
+* Missing mandatory clauses: +25
+* Compliance issues: +20
+* High-risk terms: +15
+* Strong legal references: -10
+
+Display as chart or progress bars.
+
+Risk scoring must be deterministic:
+NOT random AI numbers.
+
+================================================
+4. CLAUSE-BY-CLAUSE INTELLIGENCE
+
+For every detected clause show:
+
+{
+clauseName:””,
+content:””,
+severity:””,
+explanation:””,
+legalImpact:””,
+recommendation:””
+}
+
+Example:
+Clause: Arbitration Clause
+Severity: HIGH
+Why risky:
+No jurisdiction specified.
+
+Legal impact:
+May cause dispute during enforcement.
+
+Recommendation:
+Specify arbitration city and governing law.
+
+Each clause card must be expandable.
+
+================================================
+5. MISSING CLAUSE ANALYSIS
+
+Current missing clauses are weak.
+
+Improve by comparing against ideal templates from RAG.
+
+For each missing clause show:
+
+* Clause name
+* Why important
+* Risk if absent
+* Suggested insertion
+
+Example:
+Missing Clause: Indemnity
+Importance: Protects against third-party liability
+Risk: Financial exposure
+Suggestion: Add indemnity clause
+
+================================================
+6. LEGAL REFERENCE ENGINE (VERY IMPORTANT)
+
+Show evidence behind analysis.
+
+Use RAG + legal connectors:
+
+* Indian Kanoon
+* eCourts
+* Internal legal templates
+
+Create panel:
+Referenced Sources:
+
+1. LARR Act 2013 Section 4
+2. Supreme Court precedent XYZ
+3. Indian Kanoon Case Ref #12345
+
+This proves analysis is grounded in law.
+
+================================================
+7. MULTI-AI CONSENSUS PANEL
+
+Since NyayAI uses:
+
+* Groq
+* Indian Kanoon
+* eCourts
+
+Show which source contributed what.
+
+Example:
+Groq → reasoning + summarization
+Indian Kanoon → case law references
+eCourts → procedural metadata
+
+Display confidence:
+Groq Confidence: 92%
+Kanoon Confidence: 95%
+eCourts Confidence: 88%
+
+If disagreement occurs:
+Show “Conflict detected between sources”.
+
+================================================
+8. REDACTION VISIBILITY
+
+Current redaction badge is good.
+
+Improve it.
+
+Show:
+Sensitive data protected before analysis:
+✓ Names redacted
+✓ Phone numbers redacted
+✓ Aadhaar redacted
+✓ PAN redacted
+
+Also add tooltip:
+Powered by Microsoft Presidio + Regex fallback
+
+================================================
+9. RECOMMENDATION ENGINE
+
+Current recommendations are generic.
+
+Make recommendations actionable:
+
+Each recommendation should include:
+
+* Action
+* Priority
+* Timeline
+
+Example:
+Action: Add arbitration clause
+Priority: High
+Timeline: Before signing
+
+Action: Review compensation section
+Priority: Medium
+Timeline: Within 7 days
+
+================================================
+10. JUDGE-FRIENDLY WOW FEATURES
+
+Add these premium features:
+
+A) AI Chat with Document
+User can ask:
+“What is risky here?”
+“Summarize clause 4”
+“Can this be challenged in court?”
+
+B) One-click Export Report
+Generate professional PDF report with:
+
+* summary
+* risks
+* clauses
+* references
+* recommendations
+
+C) Heatmap
+Color-code document:
+Green = safe
+Yellow = caution
+Red = risky
+
+D) Timeline (for case docs)
+Show chronology of legal events.
+
+================================================
+11. BETTER UI
+
+Current UI works but improve visual polish.
+
+Add:
+
+* glassmorphism cards
+* smooth animations
+* hover interactions
+* loading skeleton
+* charts
+* expandable accordions
+* legal dashboard feel
+
+Theme:
+Premium dark mode
+Blue-purple accents
+Futuristic legal-tech design
+
+================================================
+12. OUTPUT JSON
+
+Return structured data:
+
+{
+documentType:””,
+confidence:0,
+summary:{},
+riskScore:0,
+riskLevel:””,
+scoreBreakdown:[],
+clauses:[],
+missingClauses:[],
+complianceIssues:[],
+legalReferences:[],
+recommendations:[],
+aiConsensus:{}
+}
+
+Goal:
+Make NyayAI feel like a real AI-powered legal intelligence platform, not a simple summarizer.
