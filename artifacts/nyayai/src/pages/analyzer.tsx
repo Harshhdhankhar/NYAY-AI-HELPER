@@ -16,30 +16,39 @@ export default function Analyzer() {
 
   const analyzeDoc = useAnalyzeDocument();
 
+  const [fileError, setFileError] = useState<string | null>(null);
+
   const handleFileProcess = async (selectedFile: File) => {
     setFile(selectedFile);
     setAnalysisResult(null);
+    setFileError(null);
 
-    let content = "";
-    if (selectedFile.type === "text/plain") {
-      content = await selectedFile.text();
-    } else {
-      // For demo, just base64 encode or send dummy content
-      content = await new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve((reader.result as string).split(",")[1] || "dummy content");
-        reader.readAsDataURL(selectedFile);
-      });
+    // Always read as text — works for .txt and text-based PDFs/DOCX
+    // For binary PDFs, readAsText still extracts embedded text strings
+    const content = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => resolve("");
+      reader.readAsText(selectedFile, "utf-8");
+    });
+
+    if (!content || content.trim().length < 30) {
+      setFileError(
+        "Could not read this file. For best results, upload a .txt file or a text-based PDF. Scanned PDFs (image-only) are not supported."
+      );
+      return;
     }
 
-    analyzeDoc.mutate({
-      data: {
-        content,
-        filename: selectedFile.name
+    analyzeDoc.mutate(
+      { data: { content, filename: selectedFile.name } },
+      {
+        onSuccess: (data) => setAnalysisResult(data),
+        onError: (err: any) => {
+          const msg = err?.response?.data?.error || err?.message || "Analysis failed. Please try a different file.";
+          setFileError(msg);
+        },
       }
-    }, {
-      onSuccess: (data) => setAnalysisResult(data)
-    });
+    );
   };
 
   const onDragOver = (e: React.DragEvent) => {
@@ -75,32 +84,50 @@ export default function Analyzer() {
       </div>
 
       {!analysisResult && !analyzeDoc.isPending ? (
-        <div 
-          className={`flex-1 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center transition-colors ${
-            isDragging ? "border-primary bg-primary/5" : "border-border hover:border-primary/50 bg-card/50"
-          }`}
-          onDragOver={onDragOver}
-          onDragLeave={onDragLeave}
-          onDrop={onDrop}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <input 
-            type="file" 
-            ref={fileInputRef} 
-            className="hidden" 
-            accept=".txt,.pdf,.docx" 
-            onChange={(e) => e.target.files && handleFileProcess(e.target.files[0])}
-          />
-          <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
-            <Upload className="w-8 h-8 text-muted-foreground" />
-          </div>
-          <h3 className="text-xl font-semibold mb-2">Drop your document here</h3>
-          <p className="text-sm text-muted-foreground mb-6">Supports PDF, DOCX, and TXT files</p>
-          <Button variant="secondary">Browse Files</Button>
-          
-          <div className="mt-12 flex items-center text-xs text-muted-foreground gap-2">
-            <Shield className="w-4 h-4 text-primary" />
-            Sensitive information is automatically redacted before analysis
+        <div className="flex-1 flex flex-col gap-4">
+          {fileError && (
+            <div className="flex items-start gap-3 bg-red-500/10 border border-red-500/30 text-red-400 rounded-xl p-4 text-sm">
+              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-medium mb-1">Analysis Failed</p>
+                <p className="text-red-400/80">{fileError}</p>
+                <button
+                  className="mt-2 text-xs underline opacity-70 hover:opacity-100"
+                  onClick={() => { setFileError(null); setFile(null); }}
+                >
+                  Try another file
+                </button>
+              </div>
+            </div>
+          )}
+          <div
+            className={`flex-1 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center transition-colors cursor-pointer ${
+              isDragging ? "border-primary bg-primary/5" : "border-border hover:border-primary/50 bg-card/50"
+            }`}
+            onDragOver={onDragOver}
+            onDragLeave={onDragLeave}
+            onDrop={onDrop}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <input
+              type="file"
+              ref={fileInputRef}
+              className="hidden"
+              accept=".txt,.pdf,.docx"
+              onChange={(e) => { if (e.target.files?.[0]) handleFileProcess(e.target.files[0]); e.target.value = ""; }}
+            />
+            <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
+              <Upload className="w-8 h-8 text-muted-foreground" />
+            </div>
+            <h3 className="text-xl font-semibold mb-2">Drop your document here</h3>
+            <p className="text-sm text-muted-foreground mb-1">Supports TXT, text-based PDF, and DOCX files</p>
+            <p className="text-xs text-muted-foreground/60 mb-6">Scanned (image-only) PDFs are not supported</p>
+            <Button variant="secondary" onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}>Browse Files</Button>
+
+            <div className="mt-12 flex items-center text-xs text-muted-foreground gap-2">
+              <Shield className="w-4 h-4 text-primary" />
+              Sensitive information is automatically redacted before analysis
+            </div>
           </div>
         </div>
       ) : analyzeDoc.isPending ? (

@@ -345,65 +345,70 @@ router.post("/documents/analyze", async (req, res): Promise<void> => {
   const { content, filename } = parsed.data;
 
   try {
-    // Decode base64 if needed
-    let textContent = content;
-    try {
-      const decoded = Buffer.from(content, "base64").toString("utf-8");
-      if (decoded && decoded.length > 10 && /[\x20-\x7E]/.test(decoded.slice(0, 100))) {
-        textContent = decoded;
-      }
-    } catch {
-      // keep original
+    // Strip non-printable / binary characters — keep printable ASCII + common Unicode
+    const sanitized = content
+      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (sanitized.length < 50) {
+      res.status(400).json({
+        error:
+          "Could not extract readable text from this file. Please upload a plain-text (.txt) or copy-paste the document text.",
+      });
+      return;
     }
 
-    const { redacted, count } = redactSensitiveInfo(textContent);
+    const { redacted, count } = redactSensitiveInfo(sanitized);
 
-    const analysisPrompt = `Analyze this Indian legal document and return a JSON response with exactly this structure:
-{
-  "documentType": "detected document type",
-  "confidence": 0.85,
-  "clauses": [
-    {"title": "clause title", "content": "brief clause summary", "risk": "safe|moderate|high"}
-  ],
-  "riskScore": 45,
-  "riskLevel": "safe|moderate|high_risk",
-  "missingClauses": ["list of important missing clauses"],
-  "complianceIssues": ["list of compliance concerns"],
-  "summary": "2-3 sentence summary of the document",
-  "recommendations": ["actionable recommendations"]
-}
-
-Rules:
-- riskScore: 0-100 (0=very safe, 100=very risky)
-- riskLevel: safe (0-33), moderate (34-66), high_risk (67-100)
-- Identify 3-7 key clauses
-- Note 2-5 missing important clauses
-- Give 3-5 practical recommendations
-- Focus on Indian legal context
-
-Document content (redacted):
-${redacted.slice(0, 4000)}
-
-File: ${filename || "document"}`;
+    const docSnippet = redacted.slice(0, 3500);
 
     const completion = await groq.chat.completions.create({
       model: "llama-3.3-70b-versatile",
       messages: [
         {
           role: "system",
-          content: "You are an expert Indian legal document analyst. Return only valid JSON.",
+          content: `You are an expert Indian legal document analyst with deep knowledge of Indian contract law, CPC, IPC, and consumer protection laws.
+
+Your task: analyze the legal document provided by the user and output a JSON object.
+
+Output rules:
+- Respond with ONLY the JSON object, nothing else — no markdown, no code fences, no explanation
+- All string values must be properly escaped JSON strings
+- Do not include any text before or after the JSON object
+
+Required JSON fields:
+- documentType: string (e.g. "Rental Agreement", "NDA", "Service Agreement", "Employment Contract")
+- confidence: number between 0 and 1
+- clauses: array of objects with keys: title (string), content (string — one sentence describing the clause), risk (string — must be "safe", "moderate", or "high")
+- riskScore: integer 0-100 (0=completely safe, 100=extremely risky)
+- riskLevel: string — must be exactly "safe" (0-33), "moderate" (34-66), or "high_risk" (67-100)
+- missingClauses: array of strings listing important clauses that are absent
+- complianceIssues: array of strings describing legal compliance concerns
+- summary: string — 2-3 sentence plain-language summary of the document
+- recommendations: array of strings — actionable advice for the party reviewing this document`,
         },
-        { role: "user", content: analysisPrompt },
+        {
+          role: "user",
+          content: `Please analyze this Indian legal document. Identify 3-7 key clauses (with their risk level), 2-5 missing important clauses, any compliance issues under Indian law, and provide 3-5 actionable recommendations.
+
+FILE: ${filename || "document"}
+
+DOCUMENT TEXT:
+${docSnippet}`,
+        },
       ],
       max_tokens: 2048,
       temperature: 0.2,
-      response_format: { type: "json_object" },
     });
 
     const aiContent = completion.choices[0]?.message?.content;
     if (!aiContent) throw new Error("No AI response");
 
-    const aiResult = JSON.parse(aiContent);
+    // Extract JSON robustly — strip markdown fences if present
+    const jsonMatch = aiContent.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error("AI did not return valid JSON");
+    const aiResult = JSON.parse(jsonMatch[0]);
 
     const response = AnalyzeDocumentResponse.parse({
       documentType: aiResult.documentType || "Legal Document",
