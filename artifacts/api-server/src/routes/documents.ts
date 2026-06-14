@@ -1,12 +1,24 @@
 import { Router, type IRouter } from "express";
+import multer from "multer";
 import Groq from "groq-sdk";
 import {
   GenerateDocumentBody,
   GenerateDocumentResponse,
   ExportDocumentPdfBody,
-  AnalyzeDocumentBody,
-  AnalyzeDocumentResponse,
 } from "@workspace/api-zod";
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = ["text/plain", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword"];
+    if (allowed.includes(file.mimetype) || file.originalname.endsWith(".txt") || file.originalname.endsWith(".pdf") || file.originalname.endsWith(".docx")) {
+      cb(null, true);
+    } else {
+      cb(new Error("Unsupported file type. Please upload PDF, DOCX, or TXT."));
+    }
+  },
+});
 
 const router: IRouter = Router();
 
@@ -335,101 +347,168 @@ router.post("/documents/pdf", async (req, res): Promise<void> => {
   }
 });
 
-router.post("/documents/analyze", async (req, res): Promise<void> => {
-  const parsed = AnalyzeDocumentBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
-    return;
-  }
+// ─── Shared AI analysis function ─────────────────────────────────────
 
-  const { content, filename } = parsed.data;
+async function runAiAnalysis(
+  text: string,
+  filename: string,
+  logger: { info: (msg: string) => void; error: (obj: unknown, msg: string) => void }
+): Promise<object> {
+  const { redacted, count } = redactSensitiveInfo(text);
+  const docSnippet = redacted.slice(0, 4000);
 
-  try {
-    // Strip non-printable / binary characters — keep printable ASCII + common Unicode
-    const sanitized = content
-      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
+  logger.info(`Sending ${docSnippet.length} chars to AI for: ${filename}`);
 
-    if (sanitized.length < 50) {
-      res.status(400).json({
-        error:
-          "Could not extract readable text from this file. Please upload a plain-text (.txt) or copy-paste the document text.",
-      });
-      return;
-    }
+  const completion = await groq.chat.completions.create({
+    model: "llama-3.3-70b-versatile",
+    messages: [
+      {
+        role: "system",
+        content: `You are an expert Indian legal document analyst with deep knowledge of Indian contract law, CPC, IPC, Transfer of Property Act, and consumer protection laws.
 
-    const { redacted, count } = redactSensitiveInfo(sanitized);
+Respond with ONLY a JSON object — no markdown, no code fences, no commentary before or after the JSON.
 
-    const docSnippet = redacted.slice(0, 3500);
+JSON schema:
+{
+  "documentType": "<detected type, e.g. Rental Agreement>",
+  "confidence": <0.0-1.0>,
+  "clauses": [{"title": "<name>", "content": "<one-sentence summary>", "risk": "<safe|moderate|high>"}],
+  "riskScore": <0-100>,
+  "riskLevel": "<safe|moderate|high_risk>",
+  "missingClauses": ["<clause name>"],
+  "complianceIssues": ["<issue>"],
+  "summary": "<2-3 sentence plain English summary>",
+  "recommendations": ["<actionable step>"],
+  "redactedCount": ${count},
+  "wasRedacted": ${count > 0}
+}`,
+      },
+      {
+        role: "user",
+        content: `Analyze this Indian legal document. Find 3-7 key clauses with risk levels, identify 2-4 missing important clauses, list compliance issues under Indian law, and give 3-5 actionable recommendations.
 
-    const completion = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
-      messages: [
-        {
-          role: "system",
-          content: `You are an expert Indian legal document analyst with deep knowledge of Indian contract law, CPC, IPC, and consumer protection laws.
-
-Your task: analyze the legal document provided by the user and output a JSON object.
-
-Output rules:
-- Respond with ONLY the JSON object, nothing else — no markdown, no code fences, no explanation
-- All string values must be properly escaped JSON strings
-- Do not include any text before or after the JSON object
-
-Required JSON fields:
-- documentType: string (e.g. "Rental Agreement", "NDA", "Service Agreement", "Employment Contract")
-- confidence: number between 0 and 1
-- clauses: array of objects with keys: title (string), content (string — one sentence describing the clause), risk (string — must be "safe", "moderate", or "high")
-- riskScore: integer 0-100 (0=completely safe, 100=extremely risky)
-- riskLevel: string — must be exactly "safe" (0-33), "moderate" (34-66), or "high_risk" (67-100)
-- missingClauses: array of strings listing important clauses that are absent
-- complianceIssues: array of strings describing legal compliance concerns
-- summary: string — 2-3 sentence plain-language summary of the document
-- recommendations: array of strings — actionable advice for the party reviewing this document`,
-        },
-        {
-          role: "user",
-          content: `Please analyze this Indian legal document. Identify 3-7 key clauses (with their risk level), 2-5 missing important clauses, any compliance issues under Indian law, and provide 3-5 actionable recommendations.
-
-FILE: ${filename || "document"}
+FILE: ${filename}
 
 DOCUMENT TEXT:
 ${docSnippet}`,
-        },
-      ],
-      max_tokens: 2048,
-      temperature: 0.2,
-    });
+      },
+    ],
+    max_tokens: 2048,
+    temperature: 0.15,
+  });
 
-    const aiContent = completion.choices[0]?.message?.content;
-    if (!aiContent) throw new Error("No AI response");
+  const aiContent = completion.choices[0]?.message?.content ?? "";
+  const jsonMatch = aiContent.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) throw new Error(`AI returned no JSON. Raw: ${aiContent.slice(0, 200)}`);
 
-    // Extract JSON robustly — strip markdown fences if present
-    const jsonMatch = aiContent.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error("AI did not return valid JSON");
-    const aiResult = JSON.parse(jsonMatch[0]);
+  const aiResult = JSON.parse(jsonMatch[0]);
 
-    const response = AnalyzeDocumentResponse.parse({
-      documentType: aiResult.documentType || "Legal Document",
-      confidence: typeof aiResult.confidence === "number" ? aiResult.confidence : 0.75,
-      clauses: Array.isArray(aiResult.clauses) ? aiResult.clauses : [],
-      riskScore: typeof aiResult.riskScore === "number" ? aiResult.riskScore : 50,
-      riskLevel: ["safe", "moderate", "high_risk"].includes(aiResult.riskLevel)
-        ? aiResult.riskLevel
-        : "moderate",
-      missingClauses: Array.isArray(aiResult.missingClauses) ? aiResult.missingClauses : [],
-      complianceIssues: Array.isArray(aiResult.complianceIssues) ? aiResult.complianceIssues : [],
-      summary: aiResult.summary || "Document analyzed successfully.",
-      recommendations: Array.isArray(aiResult.recommendations) ? aiResult.recommendations : [],
-      redactedCount: count,
-      wasRedacted: count > 0,
-    });
+  return {
+    documentType: aiResult.documentType || "Legal Document",
+    confidence: typeof aiResult.confidence === "number" ? Math.min(1, Math.max(0, aiResult.confidence)) : 0.75,
+    clauses: Array.isArray(aiResult.clauses)
+      ? aiResult.clauses.map((c: { title?: string; content?: string; risk?: string }) => ({
+          title: String(c.title || "Clause"),
+          content: String(c.content || ""),
+          risk: ["safe", "moderate", "high"].includes(c.risk ?? "") ? c.risk : "moderate",
+        }))
+      : [],
+    riskScore: typeof aiResult.riskScore === "number" ? Math.min(100, Math.max(0, aiResult.riskScore)) : 50,
+    riskLevel: ["safe", "moderate", "high_risk"].includes(aiResult.riskLevel) ? aiResult.riskLevel : "moderate",
+    missingClauses: Array.isArray(aiResult.missingClauses) ? aiResult.missingClauses.map(String) : [],
+    complianceIssues: Array.isArray(aiResult.complianceIssues) ? aiResult.complianceIssues.map(String) : [],
+    summary: String(aiResult.summary || "Document analyzed successfully."),
+    recommendations: Array.isArray(aiResult.recommendations) ? aiResult.recommendations.map(String) : [],
+    redactedCount: count,
+    wasRedacted: count > 0,
+  };
+}
 
-    res.json(response);
+// ─── Text extraction from buffer ─────────────────────────────────────
+
+async function extractText(buffer: Buffer, mimetype: string, originalname: string): Promise<string> {
+  const ext = originalname.toLowerCase().split(".").pop() ?? "";
+
+  // PDF
+  if (mimetype === "application/pdf" || ext === "pdf") {
+    const pdfParse = (await import("pdf-parse")).default;
+    const data = await pdfParse(buffer);
+    return data.text;
+  }
+
+  // DOCX
+  if (
+    mimetype === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+    mimetype === "application/msword" ||
+    ext === "docx" || ext === "doc"
+  ) {
+    const mammoth = await import("mammoth");
+    const result = await mammoth.extractRawText({ buffer });
+    return result.value;
+  }
+
+  // Plain text
+  return buffer.toString("utf-8");
+}
+
+// ─── Routes ──────────────────────────────────────────────────────────
+
+// Real file upload endpoint (multipart/form-data)
+router.post(
+  "/documents/analyze",
+  upload.single("file"),
+  async (req, res): Promise<void> => {
+    try {
+      if (!req.file) {
+        res.status(400).json({ error: "No file uploaded. Please attach a file with field name 'file'." });
+        return;
+      }
+
+      req.log.info(`Received file: ${req.file.originalname} (${req.file.mimetype}, ${req.file.size} bytes)`);
+
+      let rawText: string;
+      try {
+        rawText = await extractText(req.file.buffer, req.file.mimetype, req.file.originalname);
+      } catch (extractErr) {
+        req.log.error({ err: extractErr }, "Text extraction failed");
+        res.status(422).json({ error: `Text extraction failed: ${extractErr instanceof Error ? extractErr.message : String(extractErr)}` });
+        return;
+      }
+
+      req.log.info(`Extracted ${rawText.length} chars from ${req.file.originalname}`);
+
+      // Sanitize: remove control characters
+      const sanitized = rawText
+        .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      if (sanitized.length < 30) {
+        res.status(422).json({
+          error:
+            "The file appears to be empty or contains no readable text. Scanned image PDFs are not supported — please use text-based PDFs or .txt files.",
+        });
+        return;
+      }
+
+      const result = await runAiAnalysis(sanitized, req.file.originalname, req.log);
+      res.json(result);
+    } catch (err) {
+      req.log.error({ err }, "Document analysis error");
+      res.status(500).json({ error: `Analysis failed: ${err instanceof Error ? err.message : "Unknown error"}` });
+    }
+  }
+);
+
+// Test endpoint — uses hardcoded sample text to verify AI pipeline
+router.get("/test-analyzer", async (req, res): Promise<void> => {
+  const sampleText = `This Non-Disclosure Agreement ("Agreement") is entered into as of 1st January 2024 between Tech Solutions Pvt Ltd ("Disclosing Party") and Innovate Labs Pvt Ltd ("Receiving Party"). The Receiving Party agrees to keep all confidential information strictly confidential for a period of 3 years. The Receiving Party shall not disclose any confidential information to third parties without prior written consent. The agreement is governed by the laws of India and disputes shall be resolved in Mumbai courts. No indemnification clause is included. The agreement does not contain any non-compete clause.`;
+
+  try {
+    const result = await runAiAnalysis(sampleText, "test-nda.txt", req.log);
+    res.json({ success: true, result });
   } catch (err) {
-    req.log.error({ err }, "Document analysis error");
-    res.status(500).json({ error: "Document analysis failed. Please try again." });
+    res.status(500).json({ success: false, error: String(err) });
   }
 });
 

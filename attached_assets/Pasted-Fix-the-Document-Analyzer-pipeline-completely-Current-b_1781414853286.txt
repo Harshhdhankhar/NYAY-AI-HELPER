@@ -1,0 +1,150 @@
+Fix the Document Analyzer pipeline completely.
+
+Current bug:
+The analyzer always returns:
+“The provided document is not readable and appears to be corrupted…”
+
+This means text extraction or upload handling is failing.
+
+Debug and fix the FULL pipeline:
+
+Upload → Extract Text → Redact → Analyze → Return Results
+
+Check these steps carefully:
+
+1. FRONTEND FILE UPLOAD
+
+* Verify file input sends multipart/form-data correctly
+* Ensure selected file is appended to FormData
+  Example:
+  formData.append("file", selectedFile)
+
+Check request headers and payload.
+
+2. BACKEND MULTER CONFIG
+   Verify multer is configured properly.
+
+Example:
+const upload = multer({
+storage: multer.memoryStorage(),
+limits: { fileSize: 10 * 1024 * 1024 }
+});
+
+Route:
+router.post("/analyze", upload.single("file"), analyzeDocument);
+
+Add logs:
+console.log(req.file)
+
+If req.file is undefined, upload is broken.
+
+3. FILE TYPE DETECTION
+   Support:
+
+* PDF
+* DOCX
+* TXT
+
+Check:
+const mimeType = req.file.mimetype
+console.log(mimeType)
+
+4. TEXT EXTRACTION FIX
+   Implement robust extraction:
+
+PDF:
+Use pdf-parse
+npm install pdf-parse
+
+Example:
+const pdfParse = require("pdf-parse");
+const data = await pdfParse(req.file.buffer);
+text = data.text;
+
+DOCX:
+Use mammoth
+npm install mammoth
+
+Example:
+const result = await mammoth.extractRawText({
+buffer: req.file.buffer
+});
+text = result.value;
+
+TXT:
+text = req.file.buffer.toString("utf8");
+
+5. VALIDATE EXTRACTION
+   Add debug logs:
+   console.log("Extracted length:", text.length)
+   console.log(text.slice(0,500))
+
+If text length < 20:
+Return extraction error.
+
+6. REMOVE FAKE CORRUPTED MESSAGE
+   Do NOT return:
+   “Document corrupted”
+   unless parser actually throws.
+
+Replace with:
+{
+success:false,
+error:"Text extraction failed"
+}
+
+7. REDACTION PIPELINE
+   Only run redaction AFTER successful extraction.
+
+If extracted text exists:
+
+* redact names
+* redact phone
+* redact Aadhaar
+* redact PAN
+* redact emails
+
+If redaction fails:
+continue with raw extracted text.
+
+8. AI ANALYSIS INPUT
+   Verify AI receives actual text:
+   console.log("Sending to AI:", redactedText.slice(0,1000))
+
+If empty string:
+Bug exists before AI call.
+
+9. AI OUTPUT FORMAT
+   Return:
+   {
+   documentType:"",
+   confidence:0,
+   clauses:[],
+   riskScore:0,
+   riskLevel:"",
+   missingClauses:[],
+   complianceIssues:[],
+   summary:"",
+   recommendations:[]
+   }
+
+10. FRONTEND RESULT HANDLING
+    Ensure frontend uses:
+    response.data.summary
+    response.data.riskScore
+    response.data.missingClauses
+
+Check for undefined keys.
+
+11. ADD TEST BUTTON
+    Add internal test endpoint:
+    /api/test-analyzer
+
+Use hardcoded sample text:
+“This Non Disclosure Agreement is between Party A and Party B…”
+
+If analyzer works with test text but not uploaded file:
+Problem is upload or parser.
+
+Goal:
+Make document analyzer fully working for real uploaded PDF/DOCX/TXT files with proper extraction and AI analysis.
